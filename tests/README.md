@@ -17,8 +17,8 @@ Invoke-WebRequest https://rudnerbjoern.github.io/iTop-schema/extension.xsd -OutF
 Invoke-WebRequest https://rudnerbjoern.github.io/iTop-schema/dist/3.3/itop_design.xsd -OutFile .tmp/schemas/3.3/itop_design.xsd
 ```
 
-Alternatively, set `ITOP_SCHEMA_DIR` to an existing iTop-schema checkout containing
-`extension.xsd` and `3.3/itop_design.xsd`. Then run:
+Alternatively, set `ITOP_SCHEMA_DIR` to an iTop-schema checkout containing
+`extension.xsd`, the `3.3/` schemas and `dist/3.3/itop_design.xsd`. Then run:
 
 ```sh
 php tests/run.php
@@ -55,11 +55,16 @@ Contact operations are recorded, not executed against a database. These tests
 do not verify contact-link SQL, iTop event dispatch, attribute flags, persistence,
 or installation. No dependencies are added.
 
-The core iTop XSD does not declare TeemIP's `AttributeMacAddress` type. For the
-TeemIP bridge only, the validator adds that type as a string attribute to an
-in-memory copy of the schema when absent. This validates the XML structure,
-not MAC address semantics or compatibility with an installed TeemIP version.
-The cached schema and the project's data model remain unchanged.
+The TeemIP bridge references [design.xsd](../br-peripherals-bridge-for-teemip-ip-mgmt/design.xsd)
+beside its data model. This schema extends the standalone iTop 3.3 schema with
+TeemIP's `AttributeMacAddress` declaration. Editors need access to the included
+HTTPS URL or a cached copy. No TeemIP checkout is required.
+
+The test resolves that URL from the local cache and validates the complete
+bridge model. It checks the MAC field types on `DockingStation` and
+`ConferenceSystem`, then changes both to an unknown type in memory and expects
+one diagnostic per field. MAC address handling at runtime is covered by the
+installed iTop integration test.
 
 ## Installed iTop integration test
 

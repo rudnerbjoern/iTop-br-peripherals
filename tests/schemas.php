@@ -11,10 +11,14 @@ $documents = [
     'br-costcenter-bridge-for-br-peripherals data model matches the iTop 3.3 XSD' => [
         'br-costcenter-bridge-for-br-peripherals/datamodel.br-costcenter-bridge-for-br-peripherals.xml', '3.3/itop_design.xsd',
     ],
-    'TeemIP bridge structure matches the iTop 3.3 XSD with custom type support' => [
-        'br-peripherals-bridge-for-teemip-ip-mgmt/datamodel.br-peripherals-bridge-for-teemip-ip-mgmt.xml', '3.3/itop_design.xsd',
-    ],
 ];
+
+$schemaErrors = static function (): string {
+    return implode('; ', array_map(
+        static fn (LibXMLError $error): string => 'Line ' . $error->line . ': ' . trim($error->message),
+        libxml_get_errors()
+    ));
+};
 
 $tests = [
     'manifest requires iTop 3.3 and declares the three modules as an array' => static function (): void {
@@ -61,9 +65,71 @@ $tests = [
             }
         }
     },
+    'TeemIP bridge schema accepts both MAC fields and rejects unknown types' => static function () use ($schemaDirectory, $schemaErrors): void {
+        $module = 'br-peripherals-bridge-for-teemip-ip-mgmt';
+        $directory = __DIR__ . '/../' . $module;
+        $xsi = 'http://www.w3.org/2001/XMLSchema-instance';
+        $document = new DOMDocument();
+        if (!$document->load("$directory/datamodel.$module.xml", LIBXML_NONET)) {
+            throw new RuntimeException('Cannot load the TeemIP bridge model.');
+        }
+        $location = $document->documentElement->getAttributeNS($xsi, 'noNamespaceSchemaLocation');
+        if ($location !== 'design.xsd' || !is_file("$directory/$location")) {
+            throw new RuntimeException('The TeemIP bridge must reference its bundled design.xsd.');
+        }
+        $schema = file_get_contents("$directory/$location");
+        $base = realpath("$schemaDirectory/dist/3.3/itop_design.xsd") ?: realpath("$schemaDirectory/3.3/itop_design.xsd");
+        if (!$base) {
+            throw new RuntimeException('Missing iTop 3.3 schema. See tests/README.md for setup.');
+        }
+
+        // Resolve only the published standalone schema from the offline cache.
+        $loader = function_exists('libxml_get_external_entity_loader') ? libxml_get_external_entity_loader() : null;
+        $previous = libxml_use_internal_errors(true);
+        libxml_clear_errors();
+        try {
+            libxml_set_external_entity_loader(static fn ($public, $system) =>
+                $system === 'https://rudnerbjoern.github.io/iTop-schema/dist/3.3/itop_design.xsd' ? $base : null
+            );
+            if (!$document->schemaValidateSource($schema) || libxml_get_errors()) {
+                throw new RuntimeException($schemaErrors());
+            }
+
+            $xpath = new DOMXPath($document);
+            $expectedLines = [];
+            foreach (['DockingStation', 'ConferenceSystem'] as $class) {
+                $fields = $xpath->query("/itop_design/classes/class[@id='$class']/fields/field[@id='macaddress']");
+                $field = $fields->item(0);
+                if ($fields->length !== 1 || $field->getAttributeNS($xsi, 'type') !== 'AttributeMacAddress') {
+                    throw new RuntimeException("Expected $class.macaddress to use AttributeMacAddress.");
+                }
+                $expectedLines[] = $field->getLineNo();
+                $field->setAttributeNS($xsi, 'xsi:type', 'AttributeMacAddressUnknown');
+            }
+            if ($document->schemaValidateSource($schema)) {
+                throw new RuntimeException('The bridge schema accepted an unknown MAC type.');
+            }
+            $errors = libxml_get_errors();
+            $actualLines = [];
+            foreach ($errors as $error) {
+                if (str_contains($error->message, 'AttributeMacAddressUnknown')) {
+                    $actualLines[] = $error->line;
+                }
+            }
+            sort($expectedLines);
+            sort($actualLines);
+            if (count($errors) !== 2 || $actualLines !== $expectedLines) {
+                throw new RuntimeException('Expected one unknown type error per MAC field. ' . $schemaErrors());
+            }
+        } finally {
+            libxml_set_external_entity_loader($loader);
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
+    },
 ];
 foreach ($documents as $name => [$documentPath, $schemaPath]) {
-    $tests[$name] = static function () use ($schemaDirectory, $documentPath, $schemaPath): void {
+    $tests[$name] = static function () use ($schemaDirectory, $documentPath, $schemaPath, $schemaErrors): void {
         $schema = $schemaDirectory . '/' . $schemaPath;
         if (!is_file($schema)) {
             throw new RuntimeException("Missing schema: $schema. See tests/README.md for setup.");
@@ -73,38 +139,8 @@ foreach ($documents as $name => [$documentPath, $schemaPath]) {
         try {
             $document = new DOMDocument();
             $loaded = $document->load(__DIR__ . '/../' . $documentPath, LIBXML_NONET);
-            if ($documentPath === 'br-peripherals-bridge-for-teemip-ip-mgmt/datamodel.br-peripherals-bridge-for-teemip-ip-mgmt.xml') {
-                // The core schema does not define TeemIP's custom attribute type.
-                // Validate its XML structure as a string attribute; this does not
-                // validate TeemIP's MAC address semantics or runtime behavior.
-                $schemaDocument = new DOMDocument();
-                if (!$schemaDocument->load($schema, LIBXML_NONET)) {
-                    throw new RuntimeException('Cannot load the iTop schema.');
-                }
-                $namespace = 'http://www.w3.org/2001/XMLSchema';
-                $xpath = new DOMXPath($schemaDocument);
-                $xpath->registerNamespace('xs', $namespace);
-                if ($xpath->query('/xs:schema/xs:complexType[@name="AttributeMacAddress"]')->length === 0) {
-                    $type = $schemaDocument->createElementNS($namespace, 'xs:complexType');
-                    $type->setAttribute('name', 'AttributeMacAddress');
-                    $content = $schemaDocument->createElementNS($namespace, 'xs:complexContent');
-                    $extension = $schemaDocument->createElementNS($namespace, 'xs:extension');
-                    $extension->setAttribute('base', 'AttributeString');
-                    $content->appendChild($extension);
-                    $type->appendChild($content);
-                    $schemaDocument->documentElement->appendChild($type);
-                }
-                $valid = $loaded && $document->schemaValidateSource($schemaDocument->saveXML(), LIBXML_NONET);
-            } else {
-                $valid = $loaded && $document->schemaValidate($schema, LIBXML_NONET);
-            }
-            if (!$valid) {
-                $messages = array_map(
-                    static fn (LibXMLError $error): string =>
-                        'Line ' . $error->line . ': ' . trim($error->message),
-                    libxml_get_errors()
-                );
-                throw new RuntimeException(implode('; ', $messages));
+            if (!$loaded || !$document->schemaValidate($schema)) {
+                throw new RuntimeException($schemaErrors());
             }
         } finally {
             libxml_clear_errors();
