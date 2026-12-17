@@ -25,7 +25,7 @@ Adds additional fields to the classes [PC](#pc), [Mobile Phone](#mobilephone), [
 
 | iTop version   | Which version to use                              |
 | -------------- | ------------------------------------------------- |
-| 3.3.0 or later | Version 3.3.0                                     |
+| 3.3.0 or later | Version 3.3.1                                     |
 | 3.2.x          | The [itop/3.2 branch][itop-32] or a 3.2.x release |
 | 2.7 or 3.1     | The [itop/2.7 branch][itop-27]                    |
 

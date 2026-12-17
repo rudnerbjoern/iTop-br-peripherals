@@ -3,14 +3,16 @@
 The 3.3.x series requires iTop 3.3.0 or later. For iTop 3.2, use a 3.2.x
 release or the [iTop 3.2 maintenance branch](https://github.com/rudnerbjoern/iTop-br-peripherals/tree/itop/3.2).
 
-## Changes in 3.3.0
+## Changes in 3.3.1
 
-- Workstation links now appear in the native iTop 3.3 layouts for PCs,
-  printers, mobile phones, and IP phones. The existing device fields and
-  workstation synchronization are preserved.
-- The optional cost center bridge requires **br-costcenter 3.3.0** or later.
-  The optional TeemIP bridge supports **TeemIP Core 3.3.1** with the
-  Configuration Management and End-User Devices adapters.
+The optional TeemIP bridge now includes a schema that resolves
+`AttributeMacAddress` for `DockingStation.macaddress` and
+`ConferenceSystem.macaddress`. Both fields retain TeemIP's MAC address
+validation and normalization. Dependency requirements are unchanged.
+
+XML editors can validate the bridge without a local TeemIP checkout. They
+need access to the [iTop 3.3 base schema](https://rudnerbjoern.github.io/iTop-schema/dist/3.3/itop_design.xsd)
+or a cached copy.
 
 ## 📦 Installation
 
