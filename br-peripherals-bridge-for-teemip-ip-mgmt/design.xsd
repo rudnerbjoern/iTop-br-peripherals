@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" version="3.3">
+    <xs:include schemaLocation="https://rudnerbjoern.github.io/iTop-schema/dist/3.3/itop_design.xsd"/>
+
+    <!-- TeemIP 3.3.1, teemip-framework/doc/design.xsd -->
+    <xs:complexType name="AttributeMacAddress">
+        <xs:complexContent>
+            <xs:extension base="AttributeString"/>
+        </xs:complexContent>
+    </xs:complexType>
+</xs:schema>
