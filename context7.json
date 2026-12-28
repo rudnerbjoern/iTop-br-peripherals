@@ -1,0 +1,40 @@
+{
+    "$schema": "https://context7.com/schema/context7.json",
+    "projectTitle": "iTop BR Peripherals",
+    "description": "iTop 3.3 extension for assigning PCs, monitors, phones and other devices to workstations. It maintains device links, synchronizes contacts and locations, and optionally integrates br-costcenter for cost centers and TeemIP for MAC and IP addresses.",
+    "folders": [
+        "docs"
+    ],
+    "excludeFolders": [
+        ".github",
+        ".tmp",
+        "build",
+        "dist",
+        "generated",
+        "scripts",
+        "tests"
+    ],
+    "excludeFiles": [
+        "AGENTS.md",
+        "CHANGELOG.md",
+        "changelog.md",
+        "NEWS.md"
+    ],
+    "rules": [
+        "Use the br-peripherals 3.3.1 bundle with iTop 3.3, itop-config-mgmt and itop-endusers-devices (both 3.3.0 or later). Keep the two optional bridges at the bundle version.",
+        "Assign devices on Workstation. Supply pc_id for the primary PC and use exact slot codes such as pcB_id and monitorA_id. user_id references Person.",
+        "Use PhysicalDevice.workstation_id for reverse lookups. In OQL, SELECT Monitor WHERE workstation_id = 0 finds unassigned monitors. Join Workstation on workstation_id to filter by user_id.",
+        "Preserve the hierarchy when extending classes. Monitor and Scanner derive from Peripheral, DockingStation from ConnectableCI and ConferenceSystem from TelephonyCI. A new field does not register a synchronized slot.",
+        "Configure synchronization under br-peripherals. Device links are maintained even with contact and location updates disabled. Changing user_id removes old contact links even when contact updates are off.",
+        "Use br-costcenter 3.3.0 or later with br-costcenter-bridge-for-br-peripherals for cost center synchronization. Clearing the workstation cost center leaves device values intact.",
+        "Use br-peripherals-bridge-for-teemip-ip-mgmt with teemip-ip-mgmt 3.3.1+, teemip-config-mgmt-adaptor 3.3.0+ and teemip-endusers-devices-adaptor 3.2.3+. Use ipaddress_id for the IPAddress key and ipaddress_name for its FQDN."
+    ],
+    "previousVersions": [
+        {
+            "branch": "itop/3.2"
+        },
+        {
+            "branch": "itop/2.7"
+        }
+    ]
+}
